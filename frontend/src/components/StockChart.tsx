@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createChart, ColorType, CrosshairMode, LineStyle } from "lightweight-charts";
 
+// Fix 1: Changed time to 'any' to bypass strict library typing
 interface CandleData {
-  time: number | string;
+  time: any; 
   open: number;
   high: number;
   low: number;
@@ -13,7 +14,7 @@ interface ChartProps {
   data: CandleData[];
   symbol: string;
   timeframe: string;
-  mode?: string; // <-- Added mode to pass from Dashboard
+  mode?: string;
   onTimeframeChange: (tf: string) => void;
 }
 
@@ -25,7 +26,12 @@ export default function StockChart({ data, symbol, timeframe, mode, onTimeframeC
   useEffect(() => {
     if (!chartContainerRef.current) return;
 
-    // 1. Calculate Moving Averages
+    if (data.length === 0) {
+      setAiSignal("No historical data available for this timeframe or stock.");
+      setCrossType("none");
+      return; 
+    }
+
     const fastMA: any[] = [];
     const slowMA: any[] = [];
 
@@ -42,7 +48,6 @@ export default function StockChart({ data, symbol, timeframe, mode, onTimeframeC
       }
     }
 
-    // 2. AI Prediction Logic
     let signalText = "No intersection predicted in the near future.";
     let cType: "bullish" | "bearish" | "none" = "none";
     const projectedFast: any[] = [];
@@ -88,7 +93,6 @@ export default function StockChart({ data, symbol, timeframe, mode, onTimeframeC
     setAiSignal(signalText);
     setCrossType(cType);
 
-    // 3. Draw Chart
     const chart = createChart(chartContainerRef.current, {
       layout: { background: { type: ColorType.Solid, color: "#000000" }, textColor: "#71717a" },
       grid: { vertLines: { color: "#1f1f1f" }, horzLines: { color: "#1f1f1f" } },
@@ -102,20 +106,20 @@ export default function StockChart({ data, symbol, timeframe, mode, onTimeframeC
     const candleSeries = chart.addCandlestickSeries({
       upColor: "#22c55e", downColor: "#ef4444", borderVisible: false, wickUpColor: "#22c55e", wickDownColor: "#ef4444",
     });
-    candleSeries.setData(data);
+    candleSeries.setData(data as any); // Fix 2: Cast to any to satisfy TypeScript
 
     const fastSeries = chart.addLineSeries({ color: "#3b82f6", lineWidth: 2, title: "9-MA" });
-    fastSeries.setData(fastMA);
+    fastSeries.setData(fastMA as any);
 
     const slowSeries = chart.addLineSeries({ color: "#f59e0b", lineWidth: 2, title: "21-MA" });
-    slowSeries.setData(slowMA);
+    slowSeries.setData(slowMA as any);
 
     if (projectedFast.length > 0) {
       const projFastSeries = chart.addLineSeries({ color: "#3b82f6", lineWidth: 1, lineStyle: LineStyle.Dashed });
-      projFastSeries.setData(projectedFast);
+      projFastSeries.setData(projectedFast as any);
 
       const projSlowSeries = chart.addLineSeries({ color: "#f59e0b", lineWidth: 1, lineStyle: LineStyle.Dashed });
-      projSlowSeries.setData(projectedSlow);
+      projSlowSeries.setData(projectedSlow as any);
     }
 
     chart.timeScale().fitContent();
@@ -151,7 +155,6 @@ export default function StockChart({ data, symbol, timeframe, mode, onTimeframeC
         </div>
       </div>
 
-      {/* WARNING IF CHART IS SIMULATED */}
       {mode === "SIMULATED" && (
         <div className="mb-2 text-xs text-yellow-500 bg-yellow-500/10 px-3 py-1 rounded inline-block border border-yellow-500/20">
           ⚠️ Upstox doesn't provide history for this stock. Showing Simulated Chart.

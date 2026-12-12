@@ -19,7 +19,7 @@ interface Stock {
   days_to_cross: number;
   hours_to_cross: number;
   cross_status: string;
-  market_eta: string; // NEW
+  market_eta: string; 
 }
 
 export default function Dashboard() {
@@ -74,9 +74,16 @@ export default function Dashboard() {
     };
 
     fetchScannerData();
-    let intervalId: NodeJS.Timeout;
-    if (marketOpen) intervalId = setInterval(fetchScannerData, 5000);
-    return () => { if (intervalId) clearInterval(intervalId); };
+    
+    // Fix 3: Replaced NodeJS.Timeout with standard browser number
+    let intervalId: number | undefined;
+    if (marketOpen) {
+      intervalId = window.setInterval(fetchScannerData, 5000);
+    }
+    
+    return () => { 
+      if (intervalId) window.clearInterval(intervalId); 
+    };
   }, []);
 
   const fetchChart = async (symbol: string, tf: string) => {
