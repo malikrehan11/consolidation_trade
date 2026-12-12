@@ -10,4 +10,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Cloud platforms dynamic PORT dete hain (jaise 10000). Local par 8000.
-CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
+# Puraani line: CMD uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
+# Nayi line:
+CMD sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
