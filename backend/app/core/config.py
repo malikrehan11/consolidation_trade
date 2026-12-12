@@ -13,11 +13,12 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
     
-    # Fallback for local dev. Cloud dashboard will override this.
     DATABASE_URL: str = "postgresql+psycopg2://cs_user:cs_pass@db:5432/consolidation_db"
-    CORS_ORIGINS: str = "http://localhost:5173"
-    LOG_LEVEL: str = "INFO"
     
+    # This will hold the raw string from Render/Env
+    CORS_ORIGINS: str = "http://localhost:5173"
+    
+    LOG_LEVEL: str = "INFO"
     MARKET_DATA_PROVIDER: str = "sample"
     PUBLIC_LIVE_MODE_ENABLED: bool = False
     
@@ -43,7 +44,9 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> List[str]:
-        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        # Safely split by comma and remove any accidental spaces or trailing slashes
+        origins = [o.strip().rstrip("/") for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        return origins
 
 @lru_cache
 def get_settings() -> Settings:

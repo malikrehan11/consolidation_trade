@@ -2,29 +2,28 @@
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 
-# Import all routers
+# Import your routers
 from app.api.v1.health import router as health_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.scanner import router as scanner_router
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="0.1.0",
+    version="1.0.0",
     docs_url="/docs",
-    redoc_url="/redoc",
 )
 
-# CORS Setup
-# This reads the list of allowed URLs from your settings (which pulls from .env or Render Environment Variables)
+# --- CORS CONFIGURATION ---
+# This allows your frontend to talk to your backend securely
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.cors_origin_list, 
+    allow_origins=settings.cors_origin_list, # ['https://consolidation-frontend.onrender.com']
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["*"], # Allows OPTIONS, POST, GET, etc.
+    allow_headers=["*"], # Allows Authorization, Content-Type, etc.
 )
 
-# Include Routers
+# --- INCLUDE ROUTERS ---
 app.include_router(health_router, prefix=settings.API_V1_PREFIX)
 app.include_router(auth_router, prefix=settings.API_V1_PREFIX)
 app.include_router(scanner_router, prefix=settings.API_V1_PREFIX)
@@ -33,6 +32,6 @@ app.include_router(scanner_router, prefix=settings.API_V1_PREFIX)
 def root():
     return {
         "app": settings.APP_NAME,
-        "env": settings.APP_ENV,
-        "status": "ok"
+        "status": "ok",
+        "message": "Backend is running perfectly!"
     }
