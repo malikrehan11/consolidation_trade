@@ -13,10 +13,10 @@ from app.core.config import settings
 router = APIRouter(prefix="/scanner", tags=["Scanner"])
 
 def generate_simulated_data(tickers):
-    # ... (keep existing fallback logic) ...
+    """Generates mock data for stocks that fail to fetch from Upstox."""
     results = []
     for symbol in tickers:
-        base_price = random.uniform(100, 3000)
+        base_price = random.uniform(50, 3000)
         volatility = random.uniform(0.001, 0.03) 
         close_prices = [base_price]
         for _ in range(59):
@@ -45,16 +45,17 @@ def generate_simulated_data(tickers):
 @router.get("/top20")
 async def get_top_20(current_user: User = Depends(get_current_user)):
     results = []
-    data_mode = "SIMULATED"
+    failed_symbols = [] 
+    data_mode = "LIVE (PERSONAL USE ONLY)"
     upstox_error = None
     use_live_data = settings.PUBLIC_LIVE_MODE_ENABLED and settings.UPSTOX_ACCESS_TOKEN
     
     if use_live_data:
         try:
-            # 1. Fetch Live LTP for all stocks at once
+            # 1. Fetch live LTP
             live_prices = await fetch_live_ltp()
             
-            # 2. Fetch historical data and inject live price
+            # 2. Fetch historical data for all stocks
             tickers = list(SYMBOL_MAP.keys())
             tasks = []
             for symbol in tickers:
@@ -64,12 +65,14 @@ async def get_top_20(current_user: User = Depends(get_current_user)):
                 
             all_candles = await asyncio.gather(*tasks)
             
+            # 3. Process results
             for symbol, (candles, err) in zip(tickers, all_candles):
-                if err:
-                    if not upstox_error: upstox_error = f"{symbol} -> {err}"
+                if err or not candles or len(candles) < 30:
+                    # If Upstox fails for this stock, add to failed list
+                    failed_symbols.append(symbol)
+                    if err and not upstox_error: 
+                        upstox_error = f"{symbol} -> {err}"
                     continue 
-                    
-                if not candles or len(candles) < 30: continue
                     
                 df = pd.DataFrame(candles)
                 metrics = calculate_consolidation_score(df)
@@ -82,18 +85,19 @@ async def get_top_20(current_user: User = Depends(get_current_user)):
                     "data_mode": "LIVE (PERSONAL USE ONLY)",
                     "last_updated": datetime.now().isoformat()
                 })
-            
-            if len(results) > 0:
-                data_mode = "LIVE (PERSONAL USE ONLY)"
+                
         except Exception as e:
             upstox_error = str(e)
-            results = [] 
+            failed_symbols = list(SYMBOL_MAP.keys())
 
-    if not results:
-        tickers = list(SYMBOL_MAP.keys()) + [f"MOCK{i}" for i in range(5)]
-        results = generate_simulated_data(tickers)
+    # 4. Fallback for failed stocks
+    if failed_symbols:
+        simulated_results = generate_simulated_data(failed_symbols)
+        results.extend(simulated_results)
+        if len(results) == len(failed_symbols): 
+             data_mode = "SIMULATED"
 
-    # 3. Sort by priority
+    # 5. Sort by AI Priority
     def sort_key(stock):
         is_imminent = 1 if (stock['cross_status'] == "Imminent") else 0
         hours = stock['hours_to_cross'] if stock['hours_to_cross'] > 0 else 999
@@ -106,8 +110,8 @@ async def get_top_20(current_user: User = Depends(get_current_user)):
     return {
         "data_mode": data_mode,
         "error": upstox_error,
-        "count": min(10, len(results)), 
-        "stocks": results[:10] 
+        "count": min(20, len(results)), 
+        "stocks": results[:20] 
     }
 
 @router.get("/candles/{symbol}")
@@ -116,14 +120,13 @@ async def get_stock_candles(symbol: str, timeframe: str = "1d", current_user: Us
     candles = []
     
     if use_live_data:
-        # Fetch live price for this single stock to inject into the chart
         live_prices = await fetch_live_ltp()
         ltp = live_prices.get(SYMBOL_MAP.get(symbol))
         candles, err = await fetch_upstox_candles(symbol, timeframe, live_ltp=ltp)
         
     if not candles:
-        # Fallback simulated data
-        base_price = random.uniform(100, 3000)
+        # Fallback simulated data for the chart
+        base_price = random.uniform(50, 3000)
         volatility = random.uniform(0.01, 0.03)
         close_prices = [base_price]
         for _ in range(59):
