@@ -14,6 +14,7 @@ interface Stock {
   atr: number;
   bb_width_pct: number;
   volume_ratio: number;
+  volume?: number; // <-- FIXED: Added volume property here
   support: number;
   resistance: number;
   explanation: string;
@@ -35,7 +36,6 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   
-  // Existing logic states
   const [stocks, setStocks] = useState<Stock[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -44,14 +44,12 @@ export default function Dashboard() {
   const [lastUpdated, setLastUpdated] = useState<string>("");
   const [isMarketOpen, setIsMarketOpen] = useState<boolean>(false);
 
-  // Chart states
   const [selectedSymbol, setSelectedSymbol] = useState<string | null>(null);
   const [timeframe, setTimeframe] = useState<string>("1d");
   const [chartData, setChartData] = useState<any[]>([]);
   const [chartMode, setChartMode] = useState<string>("");
   const [chartLoading, setChartLoading] = useState(false);
 
-  // New UI states
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<FilterStatus>('All');
   const [sortConfig, setSortConfig] = useState<SortConfig>({ key: 'hours_to_cross', direction: 'asc' });
@@ -70,7 +68,6 @@ export default function Dashboard() {
   const [showColumnMenu, setShowColumnMenu] = useState(false);
   const [copySuccess, setCopySuccess] = useState(false);
 
-  // Market Status Checker
   const checkMarketStatus = () => {
     const now = new Date();
     const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
@@ -78,11 +75,10 @@ export default function Dashboard() {
     const day = istDate.getDay();
     const timeInMinutes = istDate.getHours() * 60 + istDate.getMinutes();
     if (day === 0 || day === 6) return false;
-    if (timeInMinutes < 555 || timeInMinutes >= 930) return false; // 9:15 AM to 3:30 PM
+    if (timeInMinutes < 555 || timeInMinutes >= 930) return false; 
     return true;
   };
 
-  // Existing Fetch Logic
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token) return;
@@ -116,7 +112,6 @@ export default function Dashboard() {
     return () => { if (intervalId) window.clearInterval(intervalId); };
   }, []);
 
-  // Existing Chart Fetch Logic
   const fetchChart = async (symbol: string, tf: string) => {
     setChartLoading(true);
     const token = localStorage.getItem("token");
@@ -145,8 +140,6 @@ export default function Dashboard() {
     navigate("/login");
   };
 
-  // --- UI LOGIC: Sorting, Filtering, Exporting ---
-
   const handleSort = (key: keyof Stock | 'sr') => {
     let direction: 'asc' | 'desc' = 'asc';
     if (sortConfig.key === key && sortConfig.direction === 'asc') {
@@ -158,7 +151,6 @@ export default function Dashboard() {
   const filteredStocks = useMemo(() => {
     let result = [...stocks];
 
-    // 1. Search Filter
     if (searchQuery) {
       const lowerQuery = searchQuery.toLowerCase();
       result = result.filter(s => 
@@ -167,7 +159,6 @@ export default function Dashboard() {
       );
     }
 
-    // 2. Status Filter (Approaching / Crossed)
     if (filterStatus !== 'All') {
       result = result.filter(s => {
         if (filterStatus === 'Crossed') return s.cross_status === 'Crossed';
@@ -176,7 +167,6 @@ export default function Dashboard() {
       });
     }
 
-    // 3. Sorting Logic
     result.sort((a, b) => {
       if (sortConfig.key === 'sr') {
          return sortConfig.direction === 'asc' ? 1 : -1;
@@ -185,7 +175,6 @@ export default function Dashboard() {
       let aValue: any = a[sortConfig.key as keyof Stock];
       let bValue: any = b[sortConfig.key as keyof Stock];
 
-      // Special handling for hours_to_cross to push "999" (no cross) to the bottom
       if (sortConfig.key === 'hours_to_cross') {
          if (aValue === 999) aValue = Infinity;
          if (bValue === 999) bValue = Infinity;
@@ -199,7 +188,6 @@ export default function Dashboard() {
     return result;
   }, [stocks, searchQuery, sortConfig, filterStatus]);
 
-  // Export / Copy Functions
   const generateCSV = () => {
     const headers = ["Sr.", "Stock Name", "Symbol", "Close", "%_change", "Volume", "Score", "MA Target", "Range %"];
     const rows = filteredStocks.map((s, idx) => [
@@ -245,7 +233,7 @@ export default function Dashboard() {
   return (
     <div className="min-h-screen bg-[#131722] text-[#E2E8F0] font-sans">
       
-      {/* 1. TOP HEADER BAR */}
+      {/* TOP HEADER BAR */}
       <header className="bg-[#161B28] border-b border-[#222938] px-4 py-3 flex justify-between items-center sticky top-0 z-20">
         <div className="flex items-center gap-6">
           <h1 className="text-xl font-bold text-white tracking-tight">Consolidation Scanner</h1>
@@ -282,7 +270,6 @@ export default function Dashboard() {
 
       <main className="p-4 md:p-6 max-w-[1600px] mx-auto">
         
-        {/* CHART DRAWER */}
         {selectedSymbol && (
           <div className="mb-6 bg-[#161B28] border border-[#222938] rounded-lg overflow-hidden shadow-xl">
             {chartLoading ? (
@@ -299,7 +286,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* 2. SCREENER ACTION TOOLBAR */}
+        {/* SCREENER ACTION TOOLBAR */}
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-4 gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-sm font-bold tracking-wider text-gray-400 uppercase">Stocks</h2>
@@ -307,7 +294,6 @@ export default function Dashboard() {
               {filteredStocks.length} results
             </span>
             
-            {/* Action Buttons */}
             <div className="flex flex-wrap items-center gap-2 ml-0 xl:ml-4">
               <div className="relative">
                 <button 
@@ -341,7 +327,7 @@ export default function Dashboard() {
               <button onClick={() => handleDownload('csv')} className="bg-[#2563EB] hover:bg-[#3B82F6] text-white text-xs font-medium px-3 py-1.5 rounded transition-colors shadow-sm">CSV</button>
               <button onClick={() => handleDownload('xls')} className="bg-[#2563EB] hover:bg-[#3B82F6] text-white text-xs font-medium px-3 py-1.5 rounded transition-colors shadow-sm">Excel</button>
 
-              {/* NEW FILTER BUTTONS ADDED HERE */}
+              {/* FILTER BUTTONS */}
               <div className="flex bg-[#1C2333] border border-[#222938] rounded ml-2 overflow-hidden shadow-sm">
                 <button 
                   onClick={() => setFilterStatus('All')}
@@ -362,7 +348,6 @@ export default function Dashboard() {
                   Crossed
                 </button>
               </div>
-
             </div>
           </div>
 
@@ -388,7 +373,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* 3. HIGH-DENSITY SCREENER TABLE */}
+        {/* SCREENER TABLE */}
         <div className="bg-[#161B28] border border-[#222938] rounded-lg shadow-2xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left whitespace-nowrap border-collapse">
@@ -481,7 +466,7 @@ export default function Dashboard() {
 
                       {visibleColumns.volume && (
                         <td className="px-3 py-1.5 text-right font-mono text-gray-400">
-                           {formatNum((stock as any).volume || Math.floor(stock.volume_ratio * 100000))}
+                           {formatNum(stock.volume || Math.floor(stock.volume_ratio * 100000))}
                         </td>
                       )}
 
